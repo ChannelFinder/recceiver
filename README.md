@@ -61,6 +61,7 @@ Notes:
   - `TCP_PORT=5070`
   - `UDP_BROADCAST_PORT=5049`
   - `RECCEIVER_CF_SERVICE_URL=http://host.docker.internal:9090/ChannelFinder`
+- Monitoring binds to the container's loopback by default, so it is not reachable through `-p`. To scrape it from the host, bind it explicitly and publish it on host loopback only: `-e SERVER_ADDRESS=0.0.0.0 -p 127.0.0.1:8080:8080`.
 
 ### 5) Run with Docker Compose
 
@@ -76,10 +77,29 @@ Compose is configured with `network_mode: host`.
 - Recceiver listens directly on the host network using `TCP_PORT`/`UDP_BROADCAST_PORT`.
 - `RECCEIVER_CF_SERVICE_URL` defaults to `http://localhost:9090/ChannelFinder` in compose.
 - Host networking is primarily a Linux Docker mode. On Docker Desktop (Windows/macOS), use the direct `docker run -p ...` flow if host mode is unavailable.
+- Monitoring listens on `127.0.0.1:8081` (ChannelFinder already uses host port 8080). Override with `RECCEIVER_MONITORING_PORT=<port>`, or disable with `RECCEIVER_MONITORING=none`.
 
 ---
 
 ## How-To Guides
+
+### Monitor Recceiver
+
+Recceiver serves read-only [Spring Boot Actuator](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html) endpoints, enabled by default on `http://127.0.0.1:8080/actuator`:
+
+| Endpoint | Meaning |
+|---|---|
+| `/actuator/health` | `200` `{"status":"UP"}` when the JVM and disk are healthy; `503` otherwise |
+| `/actuator/info` | Java and OS information |
+| `/actuator/metrics` | Micrometer metrics (JVM memory, threads, GC, CPU, HTTP); query `/actuator/metrics/<name>` |
+
+```shell
+curl http://127.0.0.1:8080/actuator/health
+```
+
+- Change the port with `server.port` (env `SERVER_PORT`, or `--server.port=8085`).
+- Disable the HTTP server entirely with `spring.main.web-application-type=none` (env `SPRING_MAIN_WEB_APPLICATION_TYPE=none`). RecSync keeps running.
+- Only `health`, `info`, and `metrics` are exposed, read-only, with health details hidden. `env`, `loggers`, and similar endpoints stay unexposed because the configuration holds ChannelFinder credentials.
 
 ### Configure listening address and port
 
@@ -148,6 +168,9 @@ Defined in `src/main/resources/application.properties` and consumed in `src/main
 | `announceInterval` | `15.0` | UDP announce period (seconds) |
 | `commitInterval` | `5.0` | Commit interval setting (currently present for future wiring) |
 | `commitSizeLimit` | `0` | Commit size setting (currently present for future wiring) |
+| `server.address` | `127.0.0.1` | Interface for the monitoring HTTP server |
+| `server.port` | `8080` | Monitoring HTTP port |
+| `spring.main.web-application-type` | (servlet) | Set to `none` to disable monitoring HTTP |
 
 ### Connection lifecycle at a glance
 

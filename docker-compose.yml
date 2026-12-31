@@ -10,6 +10,10 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
+      # Actuator monitoring port; 8081 because ChannelFinder uses 8080 on the host network.
+      SERVER_PORT: "${RECCEIVER_MONITORING_PORT:-8081}"
+      # Set RECCEIVER_MONITORING=none to disable the monitoring HTTP server.
+      SPRING_MAIN_WEB_APPLICATION_TYPE: "${RECCEIVER_MONITORING:-servlet}"
       JAVA_OPTS: >-
         -DtcpBindAddress=0.0.0.0
         -DtcpPort=5064
